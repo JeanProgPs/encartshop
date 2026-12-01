@@ -52,6 +52,21 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+export function isWithinBusinessHours(
+  date: Date,
+  startHour = 8,
+  endHour = 20,
+  timeZone = 'America/Sao_Paulo'
+): boolean {
+  const hourStr = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour: 'numeric',
+    hour12: false
+  }).format(date)
+  const hour = Number(hourStr) % 24
+  return hour >= startHour && hour < endHour
+}
+
 async function fetchEvolution(
   url: string,
   options: RequestInit & { timeoutMs?: number } = {},
@@ -234,11 +249,15 @@ serve(async (req) => {
       }
 
       const nowIso = new Date().toISOString()
+      const isFutureSchedule = Boolean(
+        campaign.scheduled_at && new Date(campaign.scheduled_at).getTime() > Date.now()
+      )
+
       const { data: updated, error: updErr } = await supabaseAdmin
         .from('campaigns')
         .update({
           status: 'queued',
-          started_at: nowIso,
+          started_at: isFutureSchedule ? null : nowIso,
           completed_at: null
         })
         .eq('id', campaignId)
@@ -253,10 +272,16 @@ serve(async (req) => {
         campaignId,
         storeId,
         'queued',
-        `Campanha enfileirada com ${pendingCount} destinatário(s).`
+        isFutureSchedule
+          ? `Campanha agendada para ${campaign.scheduled_at} com ${pendingCount} destinatário(s).`
+          : `Campanha enfileirada com ${pendingCount} destinatário(s).`
       )
 
-      return jsonResponse({ success: true, campaign: updated })
+      return jsonResponse({
+        success: true,
+        scheduled: isFutureSchedule,
+        campaign: updated
+      })
     }
 
     // ── AÇÃO: Processar Lote da Fila com Throttling ──────────────
@@ -266,6 +291,35 @@ serve(async (req) => {
       }
       if (campaign.status === 'draft') {
         return jsonResponse({ success: false, error: 'Inicie a campanha antes de processar os envios.' }, 400)
+      }
+
+      if (campaign.scheduled_at && new Date(campaign.scheduled_at).getTime() > Date.now()) {
+        return jsonResponse({
+          success: true,
+          done: false,
+          waiting: true,
+          waitReason: 'scheduled',
+          scheduledAt: campaign.scheduled_at,
+          processed: 0,
+          campaign
+        })
+      }
+
+      if (campaign.respect_business_hours !== false) {
+        const startH = Number.isFinite(Number(campaign.window_start_hour)) ? Number(campaign.window_start_hour) : 8
+        const endH = Number.isFinite(Number(campaign.window_end_hour)) ? Number(campaign.window_end_hour) : 20
+        if (!isWithinBusinessHours(new Date(), startH, endH)) {
+          return jsonResponse({
+            success: true,
+            done: false,
+            waiting: true,
+            waitReason: 'outside_business_hours',
+            windowStart: startH,
+            windowEnd: endH,
+            processed: 0,
+            campaign
+          })
+        }
       }
 
       const { apiUrl, apiKey } = await resolveEvolutionConfig(supabaseAdmin)
@@ -289,7 +343,10 @@ serve(async (req) => {
       if (campaign.status === 'queued') {
         await supabaseAdmin
           .from('campaigns')
-          .update({ status: 'processing' })
+          .update({
+            status: 'processing',
+            started_at: campaign.started_at || new Date().toISOString()
+          })
           .eq('id', campaignId)
           .eq('store_id', storeId)
 

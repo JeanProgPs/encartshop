@@ -25,13 +25,16 @@ test('whatsapp-campaigns lê global_config no backend e sanitiza API Key em erro
   assert.match(src, /sendText/);
 });
 
-test('whatsapp-campaigns implementa start, process-batch com throttling e cancel', () => {
+test('whatsapp-campaigns implementa start, process-batch com throttling, agendamento/janela e cancel', () => {
   const src = fs.readFileSync(fnPath, 'utf8');
   assert.match(src, /action === 'start'/);
   assert.match(src, /action === 'process-batch'/);
   assert.match(src, /action === 'cancel'/);
   assert.match(src, /sleep\(jitterMs\)/);
   assert.match(src, /\.eq\('status', 'pending'\)/);
+  assert.match(src, /isWithinBusinessHours/);
+  assert.match(src, /outside_business_hours/);
+  assert.match(src, /scheduled_at/);
 });
 
 test('supabase/config.toml registra [functions.whatsapp-campaigns] com verify_jwt = false', () => {

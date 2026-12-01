@@ -139,6 +139,21 @@
           <input type="hidden" id="camp-image-url">
         </div>
 
+        <!-- Agendamento e Janela de Envio -->
+        <div class="border border-borderColor rounded-xl p-4 bg-bgPrimary/40 flex flex-col gap-3">
+          <div class="text-sm font-bold text-textPrimary flex items-center gap-2">
+            <i data-lucide="calendar-clock" class="w-4 h-4 text-accent"></i> Agendamento e Janela de Envio
+          </div>
+          <div>
+            <label for="camp-scheduled-at" class="block text-xs font-semibold text-textSecondary mb-1">Data e hora de início (opcional — deixe em branco para enviar agora)</label>
+            <input id="camp-scheduled-at" type="datetime-local" class="w-full bg-bgPrimary border border-borderColor rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-accent">
+          </div>
+          <label class="flex items-center gap-2 text-xs text-textSecondary cursor-pointer">
+            <input type="checkbox" id="camp-business-hours" checked class="w-4 h-4 rounded text-accent border-borderColor">
+            <span>Respeitar horário comercial (<strong>08h às 20h</strong>)</span>
+          </label>
+        </div>
+
         <!-- Seleção de Clientes -->
         <div class="border border-borderColor rounded-xl p-4 bg-bgPrimary/40">
           <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
@@ -317,6 +332,8 @@
                 <span>Destinatários: <strong>${c.total_recipients}</strong></span>
                 <span class="text-emerald-600">Enviados: <strong>${c.sent_count}</strong></span>
                 <span class="text-red-500">Falhas: <strong>${c.failed_count}</strong></span>
+                ${c.scheduled_at ? `<span>Agendada: <strong>${formatDateBr(c.scheduled_at)}</strong></span>` : ''}
+                ${c.respect_business_hours !== false ? '<span>Janela: 08h–20h</span>' : ''}
                 <span>Criada em: ${formatDateBr(c.created_at)}</span>
               </div>
             </div>
@@ -337,6 +354,8 @@
     document.getElementById('camp-name').value = '';
     document.getElementById('camp-message').value = '';
     document.getElementById('camp-include-link').checked = true;
+    document.getElementById('camp-scheduled-at').value = '';
+    document.getElementById('camp-business-hours').checked = true;
     document.getElementById('customer-filter-input').value = '';
     removeCampaignImage();
     _selectedIds = new Set(_customers.map(c => c.id));
@@ -453,6 +472,9 @@
     const template = document.getElementById('camp-message').value.trim();
     const includeLink = document.getElementById('camp-include-link').checked;
     const imageUrl = document.getElementById('camp-image-url').value.trim() || null;
+    const scheduledRaw = document.getElementById('camp-scheduled-at').value;
+    const respectBusinessHours = document.getElementById('camp-business-hours').checked;
+    const scheduledAt = scheduledRaw ? new Date(scheduledRaw).toISOString() : null;
 
     if (!name) return showToast('Informe o nome da campanha.', 'warning');
     if (!template) return showToast('Digite a mensagem da campanha.', 'warning');
@@ -473,6 +495,8 @@
         message_template: template,
         image_url: imageUrl,
         include_store_link: includeLink,
+        scheduled_at: scheduledAt,
+        respect_business_hours: respectBusinessHours,
         created_by: _user?.id || null
       });
 
@@ -506,8 +530,12 @@
 
   async function startExistingCampaign(campaignId) {
     try {
-      await EncartAPI.WhatsappCampaignAPI.invokeAction('start', _store.id, campaignId);
-      showToast('Campanha iniciada! Processando envios...', 'success');
+      const startRes = await EncartAPI.WhatsappCampaignAPI.invokeAction('start', _store.id, campaignId);
+      if (startRes.scheduled) {
+        showToast('Campanha agendada! Ela aguardará o horário programado.', 'success');
+      } else {
+        showToast('Campanha iniciada! Processando envios...', 'success');
+      }
       await loadCampaigns();
       await runDispatchQueue(campaignId);
     } catch (err) {
@@ -525,6 +553,7 @@
     const countsEl = document.getElementById('dispatch-counts');
     const pctEl = document.getElementById('dispatch-percent');
     const titleEl = document.getElementById('dispatch-title');
+    const subEl = document.getElementById('dispatch-subtitle');
 
     panel.classList.remove('hidden');
 
@@ -536,10 +565,22 @@
         const processed = (Number(camp.sent_count) || 0) + (Number(camp.failed_count) || 0);
         const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 100;
 
-        titleEl.textContent = `Enviando "${camp.name || 'Campanha'}"...`;
         bar.style.width = `${pct}%`;
         countsEl.textContent = `${processed} / ${total} processados (${camp.sent_count || 0} enviados, ${camp.failed_count || 0} falhas)`;
         pctEl.textContent = `${pct}%`;
+
+        if (res.waiting) {
+          titleEl.textContent = res.waitReason === 'scheduled'
+            ? `Aguardando horário agendado (${formatDateBr(res.scheduledAt)})...`
+            : `Pausado fora do horário comercial (${String(res.windowStart).padStart(2, '0')}h–${String(res.windowEnd).padStart(2, '0')}h)...`;
+          subEl.textContent = 'Mantenha esta aba aberta para iniciar automaticamente, ou clique em "Continuar Disparo" no horário válido.';
+          await loadCampaigns();
+          await new Promise(r => setTimeout(r, 30000));
+          continue;
+        }
+
+        titleEl.textContent = `Enviando "${camp.name || 'Campanha'}"...`;
+        subEl.textContent = 'Aguarde enquanto as mensagens são enviadas com controle de velocidade.';
 
         await loadCampaigns();
 
