@@ -497,4 +497,84 @@ const OrderPaymentAPI = {
   },
 };
 
-window.EncartAPI = { StoreAPI, ProductAPI, OrderAPI, AsaasAPI, DeliveryAPI, CampaignAPI, CustomerAPI, OrderPaymentAPI };
+const WhatsappCampaignAPI = {
+  async listByStore(storeId) {
+    if (!storeId) return [];
+    try {
+      const { data, error } = await window.sb
+        .from('campaigns')
+        .select('*')
+        .eq('store_id', storeId)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data || [];
+    } catch (e) { console.error('WhatsappCampaignAPI.listByStore:', e); throw e; }
+  },
+  async createDraft(storeId, payload) {
+    if (!storeId) throw new Error('store_id obrigatório');
+    const { data, error } = await window.sb
+      .from('campaigns')
+      .insert([{ ...payload, store_id: storeId }])
+      .select('*')
+      .single();
+    if (error) throw error;
+    return data;
+  },
+  async addRecipients(recipients) {
+    if (!Array.isArray(recipients) || recipients.length === 0) return [];
+    const CHUNK = 100;
+    const inserted = [];
+    for (let i = 0; i < recipients.length; i += CHUNK) {
+      const slice = recipients.slice(i, i + CHUNK);
+      const { data, error } = await window.sb
+        .from('campaign_recipients')
+        .insert(slice)
+        .select('id');
+      if (error) throw error;
+      if (Array.isArray(data)) inserted.push(...data);
+    }
+    return inserted;
+  },
+  async getRecipients(campaignId, storeId) {
+    if (!campaignId || !storeId) return [];
+    const { data, error } = await window.sb
+      .from('campaign_recipients')
+      .select('*')
+      .eq('campaign_id', campaignId)
+      .eq('store_id', storeId)
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return data || [];
+  },
+  async getLogs(campaignId, storeId) {
+    if (!campaignId || !storeId) return [];
+    const { data, error } = await window.sb
+      .from('campaign_logs')
+      .select('*')
+      .eq('campaign_id', campaignId)
+      .eq('store_id', storeId)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  },
+  async deleteDraft(campaignId, storeId) {
+    if (!campaignId || !storeId) throw new Error('Dados inválidos');
+    const { error } = await window.sb
+      .from('campaigns')
+      .delete()
+      .eq('id', campaignId)
+      .eq('store_id', storeId);
+    if (error) throw error;
+    return true;
+  },
+  async invokeAction(action, storeId, campaignId, extra = {}) {
+    const { data, error } = await window.sb.functions.invoke('whatsapp-campaigns', {
+      body: { action, storeId, campaignId, ...extra }
+    });
+    if (error) throw new Error(error.message || 'Erro ao comunicar com o servidor.');
+    if (!data?.success) throw new Error(data?.error || 'Falha na operação da campanha.');
+    return data;
+  }
+};
+
+window.EncartAPI = { StoreAPI, ProductAPI, OrderAPI, AsaasAPI, DeliveryAPI, CampaignAPI, CustomerAPI, OrderPaymentAPI, WhatsappCampaignAPI };

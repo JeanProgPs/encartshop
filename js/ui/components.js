@@ -95,8 +95,8 @@ const UIComponents = (() => {
 
         <div>
           <div style="font-size:0.65rem;font-weight:700;color:#52525B;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;padding-left:14px;">Crescimento</div>
-          ${navItem('marketing', 'megaphone', 'Marketing', true)}
-          ${navItem('promocoes', 'tag', '<span id="sidebar-nav-campaigns-label">Campanhas</span>')}
+          ${navItem('marketing', 'megaphone', 'Campanhas WhatsApp')}
+          ${navItem('promocoes', 'tag', '<span id="sidebar-nav-campaigns-label">Criação de Banners</span>')}
           ${navItem('encartes', 'newspaper', 'Encartes')}
           ${navItem('relatorios', 'bar-chart-3', 'Relatórios')}
         </div>
@@ -189,10 +189,10 @@ const UIComponents = (() => {
         }
       }
 
-      // Atualiza nomenclatura interna (Campanhas vs Outlet)
+      // Atualiza nomenclatura interna (Criação de Banners vs Outlet)
       const campLabel = sidebar.querySelector('#sidebar-nav-campaigns-label');
       if (campLabel) {
-        campLabel.textContent = store.store_segment === 'fashion' ? 'Outlet' : 'Campanhas';
+        campLabel.textContent = store.store_segment === 'fashion' ? 'Outlet' : 'Criação de Banners';
       }
     }).catch(() => {/* silencioso */});
   }

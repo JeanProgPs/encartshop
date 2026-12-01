@@ -435,3 +435,8 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/store-payment-webhook/deno.json"
 entrypoint = "./functions/store-payment-webhook/index.ts"
+
+[functions.whatsapp-campaigns]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/whatsapp-campaigns/index.ts"

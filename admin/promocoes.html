@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Campanhas — EncartShop</title>
+  <title>Criação de Banners — EncartShop</title>
   <link rel="icon" type="image/png" href="/assets/favicon.png">
   
   <link rel="stylesheet" href="/style.css">
@@ -33,21 +33,21 @@
 
   <main class="main-content flex-1 ml-0 md:ml-[256px] flex flex-col min-h-screen transition-all duration-300">
     <header class="h-[64px] bg-cardBg/80 backdrop-blur-md border-b border-borderColor sticky top-0 z-50 px-4 md:px-8 flex items-center justify-between">
-      <h2 class="text-sm font-semibold text-textPrimary hidden md:block" id="page-title">Campanhas</h2>
+      <h2 class="text-sm font-semibold text-textPrimary hidden md:block" id="page-title">Criação de Banners</h2>
     </header>
 
     <div class="flex-1 p-4 md:p-8 flex flex-col gap-6 max-w-[1000px] w-full mx-auto fade-in">
       
       <div class="bg-gradient-to-r from-accent to-blue-600 rounded-xl p-6 text-white shadow-md flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h2 class="text-xl font-bold mb-1" id="banner-section-title">Banners Promocionais</h2>
+          <h2 class="text-xl font-bold mb-1" id="banner-section-title">Criação de Banners</h2>
           <p class="text-white/80 text-sm max-w-xl">
-            Crie campanhas visuais para destacar categorias, produtos ou promoções especiais. 
+            Crie banners visuais para destacar categorias, produtos ou promoções especiais. 
             Você pode arrastar para reordenar a exibição.
           </p>
         </div>
         <button onclick="openCampaignModal()" class="bg-white text-accent px-5 py-2.5 rounded-lg text-sm font-bold shadow-sm hover:bg-gray-50 transition-colors flex items-center gap-2">
-          <i data-lucide="plus" class="w-4 h-4"></i> Nova Campanha
+          <i data-lucide="plus" class="w-4 h-4"></i> Novo Banner
         </button>
       </div>
 
@@ -64,7 +64,7 @@
   <div class="bg-cardBg w-full max-w-6xl rounded-2xl shadow-2xl border border-borderColor flex flex-col max-h-[90vh] h-full overflow-hidden">
     
     <div class="px-6 py-4 border-b border-borderColor flex items-center justify-between">
-      <h2 class="text-lg font-bold" id="modal-title">Nova Campanha</h2>
+      <h2 class="text-lg font-bold" id="modal-title">Novo Banner</h2>
       <button onclick="UIComponents.closeModal('campaign-modal')" class="text-textSecondary hover:text-textPrimary">
         <i data-lucide="x" class="w-5 h-5"></i>
       </button>
@@ -220,19 +220,19 @@
 
     // Atualiza textos baseados no segmento
     const isFashion = _store.store_segment === 'fashion';
-    document.title = (isFashion ? "Outlet" : "Promoções") + " — EncartShop";
+    document.title = (isFashion ? "Outlet" : "Criação de Banners") + " — EncartShop";
     const pt = document.getElementById('page-title');
-    if (pt) pt.textContent = isFashion ? "Promoções / Outlet" : "Promoções";
+    if (pt) pt.textContent = isFashion ? "Criação de Banners / Outlet" : "Criação de Banners";
     
     const bTitle = document.getElementById('banner-section-title');
-    if (bTitle) bTitle.textContent = isFashion ? "Vitrines e Outlet" : "Banners Promocionais";
+    if (bTitle) bTitle.textContent = isFashion ? "Vitrines e Outlet" : "Criação de Banners";
 
     await fetchCampaigns();
   }
 
   async function fetchCampaigns() {
     const grid = document.getElementById('campaigns-grid');
-    grid.innerHTML = '<div class="col-span-full text-center py-10 text-textSecondary"><i data-lucide="loader-2" class="w-8 h-8 animate-spin mx-auto mb-2"></i> Carregando campanhas...</div>';
+    grid.innerHTML = '<div class="col-span-full text-center py-10 text-textSecondary"><i data-lucide="loader-2" class="w-8 h-8 animate-spin mx-auto mb-2"></i> Carregando banners...</div>';
     lucide.createIcons();
 
     campaigns = await EncartAPI.CampaignAPI.getAllByStore(_store.id);
@@ -249,9 +249,9 @@
           <div class="w-16 h-16 bg-bgPrimary rounded-full flex items-center justify-center mb-4 text-textSecondary">
             <i data-lucide="image" class="w-8 h-8"></i>
           </div>
-          <h3 class="text-lg font-bold mb-1">Nenhuma campanha ativa</h3>
+          <h3 class="text-lg font-bold mb-1">Nenhum banner ativo</h3>
           <p class="text-sm text-textSecondary max-w-sm mb-6">Comece adicionando banners visuais para engajar seus clientes na página inicial.</p>
-          <button onclick="openCampaignModal()" class="bg-textPrimary text-white px-5 py-2.5 rounded-lg text-sm font-bold shadow-sm hover:bg-black transition-colors">Criar Primeira Campanha</button>
+          <button onclick="openCampaignModal()" class="bg-textPrimary text-white px-5 py-2.5 rounded-lg text-sm font-bold shadow-sm hover:bg-black transition-colors">Criar Primeiro Banner</button>
         </div>
       `;
       lucide.createIcons();
@@ -379,7 +379,7 @@
     const endsAt = document.getElementById('camp-ends-at');
 
     if (id) {
-      document.getElementById('modal-title').textContent = 'Editar Campanha';
+      document.getElementById('modal-title').textContent = 'Editar Banner';
       const camp = campaigns.find(c => c.id === id);
       
       desktopUrl.value = camp.desktop_image || '';
@@ -413,7 +413,7 @@
       } else { endsAt.value = ''; }
       
     } else {
-      document.getElementById('modal-title').textContent = 'Nova Campanha';
+      document.getElementById('modal-title').textContent = 'Novo Banner';
       desktopUrl.value = '';
       imgPreview.src = '';
       imgPreview.classList.add('hidden');
@@ -512,19 +512,19 @@
       }
 
       await EncartAPI.CampaignAPI.save(data);
-      showToast('Campanha salva com sucesso!', 'success');
+      showToast('Banner salvo com sucesso!', 'success');
       UIComponents.closeModal('campaign-modal');
       await fetchCampaigns();
     } catch(e) {
       console.error(e);
-      showToast('Erro ao salvar campanha.', 'error');
+      showToast('Erro ao salvar banner.', 'error');
     } finally {
       UIComponents.setLoading(btn, false, 'Salvar');
     }
   }
 
   async function deleteCampaign(id) {
-    if(!confirm('Tem certeza que deseja remover esta campanha permanentemente?')) return;
+    if(!confirm('Tem certeza que deseja remover este banner permanentemente?')) return;
     try {
       await EncartAPI.CampaignAPI.delete(id);
       showToast('Removida com sucesso.', 'success');

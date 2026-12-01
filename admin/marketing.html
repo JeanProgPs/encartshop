@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campanhas WhatsApp — EncartShop</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assets/output.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body data-page="marketing" class="bg-bgPrimary text-textPrimary antialiased selection:bg-accent selection:text-white">
+
+<div class="admin-layout flex min-h-screen">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <main class="main-content flex-1 ml-0 md:ml-[256px] flex flex-col min-h-screen transition-all duration-300">
+    <header class="h-[64px] bg-cardBg/80 backdrop-blur-md border-b border-borderColor sticky top-0 z-50 px-4 md:px-8 flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-textPrimary hidden md:block">Campanhas WhatsApp</h2>
+      <button onclick="openNewCampaignModal()" class="ml-auto bg-accent text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm hover:opacity-90 transition-opacity flex items-center gap-2">
+        <i data-lucide="plus" class="w-4 h-4"></i> Nova Campanha
+      </button>
+    </header>
+
+    <div class="flex-1 p-4 md:p-8 flex flex-col gap-6 max-w-[1100px] w-full mx-auto">
+
+      <!-- Banner de aviso caso WhatsApp não esteja conectado -->
+      <div id="wa-disconnected-banner" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex items-center justify-between gap-4 flex-wrap">
+        <div class="flex items-center gap-3">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500 shrink-0"></i>
+          <div>
+            <div class="text-sm font-bold text-textPrimary">WhatsApp da loja desconectado</div>
+            <div class="text-xs text-textSecondary">Você pode montar rascunhos, mas conecte o WhatsApp nas Configurações antes de iniciar os disparos.</div>
+          </div>
+        </div>
+        <a href="configuracoes.html" class="px-4 py-2 bg-amber-500 text-white rounded-lg text-xs font-bold hover:opacity-90">Conectar WhatsApp</a>
+      </div>
+
+      <!-- Barra de progresso de disparo ativo -->
+      <div id="active-dispatch-panel" class="hidden bg-cardBg border border-emerald-500/40 rounded-xl p-5 shadow-sm">
+        <div class="flex items-center justify-between gap-4 flex-wrap mb-3">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="send" class="w-5 h-5 text-emerald-500"></i>
+            <div>
+              <div class="text-sm font-bold text-textPrimary" id="dispatch-title">Processando envios...</div>
+              <div class="text-xs text-textSecondary" id="dispatch-subtitle">Aguarde enquanto as mensagens são enviadas com controle de velocidade.</div>
+            </div>
+          </div>
+          <button id="btn-cancel-dispatch" onclick="cancelActiveDispatch()" class="px-3 py-1.5 border border-danger/40 text-danger rounded-lg text-xs font-bold hover:bg-danger/10">
+            Cancelar Envio
+          </button>
+        </div>
+        <div class="w-full h-2.5 bg-bgPrimary rounded-full overflow-hidden border border-borderColor">
+          <div id="dispatch-progress-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-textSecondary mt-2">
+          <span id="dispatch-counts">0 / 0 processados</span>
+          <span id="dispatch-percent">0%</span>
+        </div>
+      </div>
+
+      <!-- Cabeçalho / Resumo -->
+      <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-xl p-6 text-white shadow-md flex items-center justify-between flex-wrap gap-4">
+        <div>
+          <h2 class="text-xl font-bold mb-1">Campanhas Promocionais via WhatsApp</h2>
+          <p class="text-white/85 text-sm max-w-2xl">
+            Envie novidades e promoções para os clientes cadastrados usando o WhatsApp conectado da sua loja, com personalização via <code class="bg-black/20 px-1.5 py-0.5 rounded text-xs">{{nome}}</code>, imagem opcional e link da vitrine.
+          </p>
+        </div>
+        <button onclick="openNewCampaignModal()" class="bg-white text-emerald-700 px-5 py-2.5 rounded-lg text-sm font-bold shadow-sm hover:bg-gray-50 transition-colors flex items-center gap-2">
+          <i data-lucide="plus" class="w-4 h-4"></i> Criar Campanha
+        </button>
+      </div>
+
+      <!-- Lista / Histórico de Campanhas -->
+      <div class="bg-cardBg border border-borderColor rounded-xl p-5 md:p-6 shadow-sm">
+        <div class="flex items-center justify-between gap-4 mb-4">
+          <h3 class="text-base font-bold text-textPrimary">Histórico de Campanhas</h3>
+          <button onclick="loadCampaigns()" class="text-xs font-semibold text-textSecondary hover:text-textPrimary flex items-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Atualizar
+          </button>
+        </div>
+        <div id="campaigns-list" class="flex flex-col gap-3">
+          <div class="text-center py-8 text-sm text-textSecondary">Carregando campanhas...</div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- Modal Nova Campanha -->
+<div id="new-campaign-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4" onclick="UIComponents.handleOverlayClick(event, 'new-campaign-modal')">
+  <div class="bg-cardBg w-full max-w-5xl rounded-2xl shadow-2xl border border-borderColor flex flex-col max-h-[92vh] overflow-hidden" onclick="event.stopPropagation()">
+    <div class="px-6 py-4 border-b border-borderColor flex items-center justify-between">
+      <h2 class="text-lg font-bold text-textPrimary">Nova Campanha WhatsApp</h2>
+      <button onclick="UIComponents.closeModal('new-campaign-modal')" class="text-textSecondary hover:text-textPrimary">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Coluna Esquerda: Configuração + Mensagem + Destinatários -->
+      <div class="flex flex-col gap-5">
+        <div>
+          <label for="camp-name" class="block text-sm font-semibold mb-1.5">Nome da campanha *</label>
+          <input id="camp-name" type="text" class="w-full bg-bgPrimary border border-borderColor rounded-lg px-3.5 py-2 text-sm focus:outline-none focus:border-accent" placeholder="Ex: Ofertas de Fim de Semana">
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="camp-message" class="text-sm font-semibold">Mensagem *</label>
+            <button type="button" onclick="insertNameVariable()" class="text-xs bg-accent/10 text-accent hover:bg-accent/20 px-2.5 py-1 rounded-md font-bold">
+              + Inserir {{nome}}
+            </button>
+          </div>
+          <textarea id="camp-message" rows="5" oninput="updateMessagePreview()" class="w-full bg-bgPrimary border border-borderColor rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-accent" placeholder="Olá {{nome}}, temos novidades especiais esperando por você hoje!"></textarea>
+          <div class="flex items-center gap-2 mt-2">
+            <input type="checkbox" id="camp-include-link" checked onchange="updateMessagePreview()" class="w-4 h-4 rounded text-accent border-borderColor">
+            <label for="camp-include-link" class="text-xs text-textSecondary cursor-pointer">Incluir link da minha loja automaticamente ao final</label>
+          </div>
+        </div>
+
+        <!-- Imagem Opcional -->
+        <div>
+          <label class="block text-sm font-semibold mb-1.5">Imagem opcional</label>
+          <div class="flex items-center gap-3 flex-wrap">
+            <button type="button" onclick="document.getElementById('camp-image-file').click()" class="px-3.5 py-2 border border-borderColor rounded-lg text-xs font-semibold hover:bg-bgPrimary flex items-center gap-2">
+              <i data-lucide="image-plus" class="w-4 h-4"></i> Selecionar Imagem
+            </button>
+            <button type="button" id="btn-remove-camp-img" onclick="removeCampaignImage()" class="hidden px-3 py-2 border border-danger/30 text-danger rounded-lg text-xs font-semibold hover:bg-danger/10">
+              Remover imagem
+            </button>
+            <span id="camp-image-status" class="text-xs text-textSecondary">Nenhuma imagem selecionada</span>
+          </div>
+          <input type="file" id="camp-image-file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleCampaignImageUpload(event)">
+          <input type="hidden" id="camp-image-url">
+        </div>
+
+        <!-- Seleção de Clientes -->
+        <div class="border border-borderColor rounded-xl p-4 bg-bgPrimary/40">
+          <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+            <span class="text-sm font-bold text-textPrimary">Destinatários (<span id="selected-count">0</span>)</span>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="selectAllCustomers(true)" class="text-xs font-semibold text-accent hover:underline">Selecionar todos</button>
+              <span class="text-textSecondary">·</span>
+              <button type="button" onclick="selectAllCustomers(false)" class="text-xs font-semibold text-textSecondary hover:underline">Limpar</button>
+            </div>
+          </div>
+          <input type="text" id="customer-filter-input" oninput="renderCustomerSelector()" class="w-full bg-bgPrimary border border-borderColor rounded-lg px-3 py-1.5 text-xs mb-3 focus:outline-none focus:border-accent" placeholder="Buscar cliente por nome ou telefone...">
+          <div id="customer-selector-list" class="max-h-52 overflow-y-auto flex flex-col gap-1.5 pr-1">
+            <div class="text-xs text-textSecondary py-4 text-center">Carregando clientes...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coluna Direita: Pré-visualização WhatsApp -->
+      <div class="flex flex-col gap-4">
+        <div class="text-xs font-bold uppercase tracking-wider text-textSecondary">Pré-visualização da Mensagem</div>
+        <div class="rounded-2xl border border-borderColor bg-[#e5ddd5] p-5 flex-1 flex flex-col justify-start min-h-[320px]">
+          <div class="bg-white text-slate-800 rounded-xl rounded-tl-none p-3.5 shadow-sm max-w-[340px] flex flex-col gap-2">
+            <img id="preview-img-el" src="" alt="Preview" class="hidden w-full max-h-48 object-cover rounded-lg">
+            <div id="preview-text-el" class="text-sm whitespace-pre-wrap break-words leading-relaxed text-slate-800">Digite sua mensagem ao lado para visualizar aqui...</div>
+            <div class="text-[10px] text-slate-400 text-right">12:00 ✓✓</div>
+          </div>
+          <p class="text-[11px] text-slate-600 mt-3">
+            A variável <code class="bg-white/70 px-1 rounded">{{nome}}</code> será substituída pelo primeiro nome de cada cliente no envio.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="px-6 py-4 border-t border-borderColor bg-bgPrimary/50 flex items-center justify-end gap-3 flex-wrap">
+      <button type="button" onclick="UIComponents.closeModal('new-campaign-modal')" class="px-4 py-2 text-sm font-semibold text-textSecondary hover:text-textPrimary">Cancelar</button>
+      <button type="button" id="btn-save-draft" onclick="submitCampaign(false)" class="px-4 py-2 border border-borderColor bg-cardBg text-textPrimary rounded-lg text-sm font-bold hover:bg-bgPrimary">
+        Salvar Rascunho
+      </button>
+      <button type="button" id="btn-start-now" onclick="submitCampaign(true)" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-bold shadow-sm flex items-center gap-2">
+        <i data-lucide="send" class="w-4 h-4"></i> Confirmar e Enviar
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Detalhes / Histórico da Campanha -->
+<div id="campaign-details-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4" onclick="UIComponents.handleOverlayClick(event, 'campaign-details-modal')">
+  <div class="bg-cardBg w-full max-w-4xl rounded-2xl shadow-2xl border border-borderColor flex flex-col max-h-[90vh] overflow-hidden" onclick="event.stopPropagation()">
+    <div class="px-6 py-4 border-b border-borderColor flex items-center justify-between">
+      <h2 class="text-lg font-bold text-textPrimary" id="details-modal-title">Detalhes da Campanha</h2>
+      <button onclick="UIComponents.closeModal('campaign-details-modal')" class="text-textSecondary hover:text-textPrimary">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div id="details-modal-body" class="p-6 overflow-y-auto flex-1 flex flex-col gap-5"></div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/core/supabase.js"></script>
+<script src="/js/core/helpers.js"></script>
+<script src="/js/core/supabaseClient.js"></script>
+<script src="/js/core/api.js"></script>
+<script src="/js/auth/authService.js"></script>
+<script src="/js/auth/authGuard.js"></script>
+<script src="/js/modules/store.js"></script>
+<script src="/js/ui/components.js"></script>
+<script src="/js/storage.js"></script>
+<script src="/js/admin-common.js"></script>
+
+<script>
+  let _store = null;
+  let _user = null;
+  let _customers = [];
+  let _selectedIds = new Set();
+  let _campaigns = [];
+  let _activeDispatchId = null;
+  let _dispatchCancelled = false;
+
+  function normalizePhoneBr(raw) {
+    let d = String(raw || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.startsWith('0') && (d.length === 11 || d.length === 12)) d = d.slice(1);
+    if (d.length === 10 || d.length === 11) d = '55' + d;
+    if (d.length < 12 || d.length > 15) return '';
+    return d;
+  }
+
+  function renderMessageForCustomer(template, customerName, includeLink) {
+    const firstName = (customerName || 'Cliente').trim().split(/\s+/)[0] || 'Cliente';
+    let text = String(template || '').replace(/\{\{\s*nome\s*\}\}/gi, firstName);
+    if (includeLink && _store) {
+      const storeUrl = StoreModule.getStoreUrl(_store);
+      if (storeUrl) text += `\n\n🛍️ Confira nossa loja:\n${storeUrl}`;
+    }
+    return text.trim();
+  }
+
+  function formatDateBr(iso) {
+    if (!iso) return '—';
+    try { return new Date(iso).toLocaleString('pt-BR'); } catch { return iso; }
+  }
+
+  function statusBadge(status) {
+    const map = {
+      draft:      { label: 'Rascunho',    cls: 'bg-slate-500/15 text-slate-600' },
+      queued:     { label: 'Na fila',     cls: 'bg-amber-500/15 text-amber-600' },
+      processing: { label: 'Enviando',    cls: 'bg-blue-500/15 text-blue-600' },
+      completed:  { label: 'Concluída',   cls: 'bg-emerald-500/15 text-emerald-600' },
+      cancelled:  { label: 'Cancelada',   cls: 'bg-red-500/15 text-red-600' },
+      failed:     { label: 'Falhou',      cls: 'bg-red-500/15 text-red-600' },
+      pending:    { label: 'Pendente',    cls: 'bg-slate-500/15 text-slate-600' },
+      sent:       { label: 'Enviado',     cls: 'bg-emerald-500/15 text-emerald-600' },
+      skipped:    { label: 'Ignorado',    cls: 'bg-amber-500/15 text-amber-600' }
+    };
+    const cfg = map[status] || { label: status, cls: 'bg-slate-500/15 text-slate-600' };
+    return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${cfg.cls}">${escapeHTML(cfg.label)}</span>`;
+  }
+
+  async function initPage() {
+    _store = await StoreModule.getActive();
+    _user = await AuthService.getUser();
+    if (!_store) return;
+
+    const banner = document.getElementById('wa-disconnected-banner');
+    if (banner) banner.classList.toggle('hidden', !!_store.whatsapp_connected);
+
+    await Promise.all([loadCustomers(), loadCampaigns()]);
+  }
+
+  async function loadCustomers() {
+    try {
+      const list = await EncartAPI.CustomerAPI.getByStore(_store.id, { limit: 1000 });
+      const seenPhones = new Set();
+      _customers = (list || []).filter(c => {
+        const norm = normalizePhoneBr(c.telefone);
+        if (!norm || seenPhones.has(norm)) return false;
+        seenPhones.add(norm);
+        c._normPhone = norm;
+        return true;
+      });
+    } catch (e) {
+      console.error('[Marketing] Erro ao carregar clientes:', e);
+      _customers = [];
+    }
+  }
+
+  async function loadCampaigns() {
+    const listEl = document.getElementById('campaigns-list');
+    try {
+      _campaigns = await EncartAPI.WhatsappCampaignAPI.listByStore(_store.id);
+      if (!_campaigns.length) {
+        listEl.innerHTML = `
+          <div class="text-center py-10 text-textSecondary">
+            <p class="text-sm font-semibold mb-1">Nenhuma campanha criada ainda</p>
+            <p class="text-xs">Clique em "Nova Campanha" para criar e enviar sua primeira promoção pelo WhatsApp.</p>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = _campaigns.map(c => {
+        const canStart = c.status === 'draft';
+        const canResume = c.status === 'queued' || c.status === 'processing';
+        const canDelete = c.status === 'draft' || c.status === 'cancelled';
+
+        return `
+          <div class="border border-borderColor rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-bgPrimary/30">
+            <div class="flex flex-col gap-1 min-w-0">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="font-bold text-sm text-textPrimary">${escapeHTML(c.name)}</span>
+                ${statusBadge(c.status)}
+              </div>
+              <div class="text-xs text-textSecondary flex items-center gap-3 flex-wrap">
+                <span>Destinatários: <strong>${c.total_recipients}</strong></span>
+                <span class="text-emerald-600">Enviados: <strong>${c.sent_count}</strong></span>
+                <span class="text-red-500">Falhas: <strong>${c.failed_count}</strong></span>
+                <span>Criada em: ${formatDateBr(c.created_at)}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap shrink-0">
+              ${canStart ? `<button onclick="startExistingCampaign('${c.id}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold">Iniciar Disparo</button>` : ''}
+              ${canResume ? `<button onclick="runDispatchQueue('${c.id}')" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold">Continuar Disparo</button>` : ''}
+              <button onclick="openCampaignDetails('${c.id}')" class="px-3 py-1.5 border border-borderColor rounded-lg text-xs font-semibold hover:bg-bgPrimary">Detalhes / Logs</button>
+              ${canDelete ? `<button onclick="deleteCampaignDraft('${c.id}')" class="px-3 py-1.5 border border-danger/30 text-danger rounded-lg text-xs font-semibold hover:bg-danger/10">Excluir</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = `<div class="text-center py-6 text-sm text-danger">Erro ao carregar campanhas: ${escapeHTML(e.message)}</div>`;
+    }
+  }
+
+  function openNewCampaignModal() {
+    document.getElementById('camp-name').value = '';
+    document.getElementById('camp-message').value = '';
+    document.getElementById('camp-include-link').checked = true;
+    document.getElementById('customer-filter-input').value = '';
+    removeCampaignImage();
+    _selectedIds = new Set(_customers.map(c => c.id));
+    renderCustomerSelector();
+    updateMessagePreview();
+    UIComponents.openModal('new-campaign-modal');
+    setTimeout(() => { if (window.lucide) lucide.createIcons(); }, 30);
+  }
+
+  function renderCustomerSelector() {
+    const container = document.getElementById('customer-selector-list');
+    const q = (document.getElementById('customer-filter-input').value || '').toLowerCase().trim();
+    const filtered = _customers.filter(c =>
+      !q || (c.nome || '').toLowerCase().includes(q) || (c.telefone || '').includes(q)
+    );
+
+    document.getElementById('selected-count').textContent = _selectedIds.size;
+
+    if (!filtered.length) {
+      container.innerHTML = `<div class="text-xs text-textSecondary py-4 text-center">Nenhum cliente com telefone encontrado.</div>`;
+      return;
+    }
+
+    container.innerHTML = filtered.map(c => {
+      const checked = _selectedIds.has(c.id) ? 'checked' : '';
+      return `
+        <label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-cardBg cursor-pointer text-xs">
+          <span class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" ${checked} onchange="toggleCustomerSelection('${c.id}', this.checked)" class="w-4 h-4 rounded text-accent">
+            <span class="font-medium text-textPrimary truncate">${escapeHTML(c.nome)}</span>
+          </span>
+          <span class="text-textSecondary font-mono shrink-0">${escapeHTML(c.telefone || '')}</span>
+        </label>`;
+    }).join('');
+  }
+
+  function toggleCustomerSelection(id, checked) {
+    if (checked) _selectedIds.add(id);
+    else _selectedIds.delete(id);
+    document.getElementById('selected-count').textContent = _selectedIds.size;
+    updateMessagePreview();
+  }
+
+  function selectAllCustomers(selectAll) {
+    if (selectAll) _selectedIds = new Set(_customers.map(c => c.id));
+    else _selectedIds.clear();
+    renderCustomerSelector();
+    updateMessagePreview();
+  }
+
+  function insertNameVariable() {
+    const textarea = document.getElementById('camp-message');
+    const start = textarea.selectionStart || 0;
+    const end = textarea.selectionEnd || 0;
+    const val = textarea.value;
+    textarea.value = val.slice(0, start) + '{{nome}}' + val.slice(end);
+    textarea.focus();
+    textarea.selectionStart = textarea.selectionEnd = start + 8;
+    updateMessagePreview();
+  }
+
+  async function handleCampaignImageUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const statusEl = document.getElementById('camp-image-status');
+    statusEl.textContent = 'Enviando imagem...';
+    try {
+      const publicUrl = await StorageModule.uploadImage(file, _store.id);
+      document.getElementById('camp-image-url').value = publicUrl;
+      statusEl.textContent = 'Imagem anexada!';
+      document.getElementById('btn-remove-camp-img').classList.remove('hidden');
+      updateMessagePreview();
+    } catch (err) {
+      statusEl.textContent = 'Falha ao enviar imagem';
+      showToast(err.message || 'Erro no upload da imagem.', 'error');
+    }
+  }
+
+  function removeCampaignImage() {
+    document.getElementById('camp-image-url').value = '';
+    document.getElementById('camp-image-file').value = '';
+    document.getElementById('camp-image-status').textContent = 'Nenhuma imagem selecionada';
+    document.getElementById('btn-remove-camp-img').classList.add('hidden');
+    updateMessagePreview();
+  }
+
+  function updateMessagePreview() {
+    const tpl = document.getElementById('camp-message').value;
+    const includeLink = document.getElementById('camp-include-link').checked;
+    const imgUrl = document.getElementById('camp-image-url').value;
+
+    const firstSelected = _customers.find(c => _selectedIds.has(c.id));
+    const sampleName = firstSelected ? firstSelected.nome : 'Maria';
+
+    const previewImg = document.getElementById('preview-img-el');
+    if (imgUrl) {
+      previewImg.src = imgUrl;
+      previewImg.classList.remove('hidden');
+    } else {
+      previewImg.src = '';
+      previewImg.classList.add('hidden');
+    }
+
+    const previewText = document.getElementById('preview-text-el');
+    if (!tpl.trim()) {
+      previewText.textContent = 'Digite sua mensagem ao lado para visualizar aqui...';
+    } else {
+      previewText.textContent = renderMessageForCustomer(tpl, sampleName, includeLink);
+    }
+  }
+
+  async function submitCampaign(startImmediately) {
+    const name = document.getElementById('camp-name').value.trim();
+    const template = document.getElementById('camp-message').value.trim();
+    const includeLink = document.getElementById('camp-include-link').checked;
+    const imageUrl = document.getElementById('camp-image-url').value.trim() || null;
+
+    if (!name) return showToast('Informe o nome da campanha.', 'warning');
+    if (!template) return showToast('Digite a mensagem da campanha.', 'warning');
+
+    const selectedCustomers = _customers.filter(c => _selectedIds.has(c.id));
+    if (!selectedCustomers.length) {
+      return showToast('Selecione pelo menos um cliente para a campanha.', 'warning');
+    }
+
+    const btnSave = document.getElementById('btn-save-draft');
+    const btnStart = document.getElementById('btn-start-now');
+    btnSave.disabled = true;
+    btnStart.disabled = true;
+
+    try {
+      const camp = await EncartAPI.WhatsappCampaignAPI.createDraft(_store.id, {
+        name,
+        message_template: template,
+        image_url: imageUrl,
+        include_store_link: includeLink,
+        created_by: _user?.id || null
+      });
+
+      const recipientsPayload = selectedCustomers.map(c => ({
+        campaign_id: camp.id,
+        store_id: _store.id,
+        cliente_id: c.id,
+        recipient_name: c.nome,
+        recipient_phone: c._normPhone,
+        rendered_message: renderMessageForCustomer(template, c.nome, includeLink)
+      }));
+
+      await EncartAPI.WhatsappCampaignAPI.addRecipients(recipientsPayload);
+      UIComponents.closeModal('new-campaign-modal');
+
+      if (!startImmediately) {
+        showToast('Rascunho salvo com sucesso!', 'success');
+        await loadCampaigns();
+        return;
+      }
+
+      await startExistingCampaign(camp.id);
+    } catch (err) {
+      console.error('[Marketing] Erro ao salvar campanha:', err);
+      showToast(err.message || 'Erro ao salvar campanha.', 'error');
+    } finally {
+      btnSave.disabled = false;
+      btnStart.disabled = false;
+    }
+  }
+
+  async function startExistingCampaign(campaignId) {
+    try {
+      await EncartAPI.WhatsappCampaignAPI.invokeAction('start', _store.id, campaignId);
+      showToast('Campanha iniciada! Processando envios...', 'success');
+      await loadCampaigns();
+      await runDispatchQueue(campaignId);
+    } catch (err) {
+      showToast(err.message || 'Não foi possível iniciar a campanha.', 'error');
+      await loadCampaigns();
+    }
+  }
+
+  async function runDispatchQueue(campaignId) {
+    _activeDispatchId = campaignId;
+    _dispatchCancelled = false;
+
+    const panel = document.getElementById('active-dispatch-panel');
+    const bar = document.getElementById('dispatch-progress-bar');
+    const countsEl = document.getElementById('dispatch-counts');
+    const pctEl = document.getElementById('dispatch-percent');
+    const titleEl = document.getElementById('dispatch-title');
+
+    panel.classList.remove('hidden');
+
+    try {
+      while (!_dispatchCancelled) {
+        const res = await EncartAPI.WhatsappCampaignAPI.invokeAction('process-batch', _store.id, campaignId, { batchSize: 5 });
+        const camp = res.campaign || {};
+        const total = Number(camp.total_recipients) || 0;
+        const processed = (Number(camp.sent_count) || 0) + (Number(camp.failed_count) || 0);
+        const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 100;
+
+        titleEl.textContent = `Enviando "${camp.name || 'Campanha'}"...`;
+        bar.style.width = `${pct}%`;
+        countsEl.textContent = `${processed} / ${total} processados (${camp.sent_count || 0} enviados, ${camp.failed_count || 0} falhas)`;
+        pctEl.textContent = `${pct}%`;
+
+        await loadCampaigns();
+
+        if (res.done || _dispatchCancelled) {
+          if (res.done && !_dispatchCancelled) {
+            showToast('Disparo da campanha concluído!', 'success');
+          }
+          break;
+        }
+      }
+    } catch (err) {
+      showToast(err.message || 'Envio pausado por erro na comunicação.', 'error');
+      await loadCampaigns();
+    } finally {
+      _activeDispatchId = null;
+      setTimeout(() => panel.classList.add('hidden'), 3000);
+    }
+  }
+
+  async function cancelActiveDispatch() {
+    if (!_activeDispatchId) return;
+    _dispatchCancelled = true;
+    try {
+      await EncartAPI.WhatsappCampaignAPI.invokeAction('cancel', _store.id, _activeDispatchId);
+      showToast('Campanha cancelada.', 'info');
+      await loadCampaigns();
+    } catch (err) {
+      showToast(err.message || 'Erro ao cancelar campanha.', 'error');
+    }
+  }
+
+  async function deleteCampaignDraft(campaignId) {
+    if (!confirm('Deseja excluir este rascunho de campanha?')) return;
+    try {
+      await EncartAPI.WhatsappCampaignAPI.deleteDraft(campaignId, _store.id);
+      showToast('Campanha excluída.', 'success');
+      await loadCampaigns();
+    } catch (err) {
+      showToast(err.message || 'Não foi possível excluir esta campanha.', 'error');
+    }
+  }
+
+  async function openCampaignDetails(campaignId) {
+    const camp = _campaigns.find(c => c.id === campaignId);
+    if (!camp) return;
+
+    document.getElementById('details-modal-title').textContent = camp.name;
+    const body = document.getElementById('details-modal-body');
+    body.innerHTML = '<div class="text-sm text-textSecondary py-6 text-center">Carregando detalhes...</div>';
+    UIComponents.openModal('campaign-details-modal');
+
+    try {
+      const [recipients, logs] = await Promise.all([
+        EncartAPI.WhatsappCampaignAPI.getRecipients(campaignId, _store.id),
+        EncartAPI.WhatsappCampaignAPI.getLogs(campaignId, _store.id)
+      ]);
+
+      body.innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-bgPrimary border border-borderColor rounded-xl p-3">
+            <div class="text-[11px] text-textSecondary">Status</div>
+            <div class="mt-1">${statusBadge(camp.status)}</div>
+          </div>
+          <div class="bg-bgPrimary border border-borderColor rounded-xl p-3">
+            <div class="text-[11px] text-textSecondary">Destinatários</div>
+            <div class="text-lg font-bold">${camp.total_recipients}</div>
+          </div>
+          <div class="bg-bgPrimary border border-borderColor rounded-xl p-3">
+            <div class="text-[11px] text-textSecondary">Enviados</div>
+            <div class="text-lg font-bold text-emerald-600">${camp.sent_count}</div>
+          </div>
+          <div class="bg-bgPrimary border border-borderColor rounded-xl p-3">
+            <div class="text-[11px] text-textSecondary">Falhas</div>
+            <div class="text-lg font-bold text-red-500">${camp.failed_count}</div>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-sm font-bold mb-2">Destinatários (${recipients.length})</h4>
+          <div class="border border-borderColor rounded-xl overflow-hidden max-h-56 overflow-y-auto">
+            <table class="w-full text-xs">
+              <thead class="bg-bgPrimary border-b border-borderColor">
+                <tr>
+                  <th class="text-left p-2.5">Cliente</th>
+                  <th class="text-left p-2.5">Telefone</th>
+                  <th class="text-left p-2.5">Status</th>
+                  <th class="text-left p-2.5">Erro</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${recipients.map(r => `
+                  <tr class="border-b border-borderColor last:border-none">
+                    <td class="p-2.5 font-medium">${escapeHTML(r.recipient_name)}</td>
+                    <td class="p-2.5 font-mono">${escapeHTML(r.recipient_phone)}</td>
+                    <td class="p-2.5">${statusBadge(r.status)}</td>
+                    <td class="p-2.5 text-red-500">${escapeHTML(r.last_error || '—')}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-sm font-bold mb-2">Logs de Auditoria (${logs.length})</h4>
+          <div class="border border-borderColor rounded-xl p-3 max-h-48 overflow-y-auto flex flex-col gap-2 bg-bgPrimary/40">
+            ${logs.length ? logs.map(l => `
+              <div class="text-xs flex items-center justify-between gap-2 border-b border-borderColor pb-1.5 last:border-none">
+                <span>${statusBadge(l.event_type)} <span class="ml-1.5 text-textPrimary">${escapeHTML(l.detail || '')}</span></span>
+                <span class="text-textSecondary shrink-0">${formatDateBr(l.created_at)}</span>
+              </div>`).join('') : '<div class="text-xs text-textSecondary">Nenhum log registrado ainda.</div>'}
+          </div>
+        </div>`;
+    } catch (err) {
+      body.innerHTML = `<div class="text-sm text-danger">Erro ao carregar detalhes: ${escapeHTML(err.message)}</div>`;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.lucide) lucide.createIcons();
+    setTimeout(initPage, 200);
+  });
+</script>
+</body>
+</html>
