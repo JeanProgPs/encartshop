@@ -440,3 +440,9 @@ entrypoint = "./functions/store-payment-webhook/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/whatsapp-campaigns/index.ts"
+
+[functions.store-analytics]
+enabled = true
+verify_jwt = false
+import_map = "./functions/store-analytics/deno.json"
+entrypoint = "./functions/store-analytics/index.ts"

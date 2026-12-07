@@ -21,20 +21,20 @@
   // 3. Injeta sidebar com item ativo marcado e carrega dados
   UIComponents.renderSidebar(activePage);
 
-  // 4. Verifica Assinatura e injeta alerta se necessário
-  try {
-    const store = await StoreModule.getActive();
-    if (store) {
-      // Regra: se status for 'pending', mostra o banner de ativação
-      // Se for 'active', verifica se expirou
-      const subStatus = SubscriptionModule.getStatus(store.expires_at);
-      const isPending = store.status === 'pending';
-      
-      const alert = SubscriptionModule.getAlert(subStatus, isPending);
-      SubscriptionModule.injectAlert(alert);
+  // 4. Verifica Assinatura e injeta alerta exclusivamente no Dashboard
+  if (activePage === 'dashboard' && typeof SubscriptionModule !== 'undefined') {
+    try {
+      const store = await StoreModule.getActive();
+      if (store) {
+        const subStatus = SubscriptionModule.getStatus(store.expires_at);
+        const isPending = store.status === 'pending';
+
+        const alert = SubscriptionModule.getAlert(subStatus, isPending);
+        SubscriptionModule.injectAlert(alert);
+      }
+    } catch (e) {
+      console.warn('[AdminCommon] Falha ao injetar alerta de assinatura:', e);
     }
-  } catch (e) {
-    console.warn('[AdminCommon] Falha ao injetar alerta de assinatura:', e);
   }
 
 })();

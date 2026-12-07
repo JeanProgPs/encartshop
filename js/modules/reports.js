@@ -204,6 +204,172 @@ const ReportsModule = (() => {
     render: function(orders) { /* Em Breve */ }
   };
 
+  // ─── Visitantes ───────────────────────────────────────────────────────────
+
+  const VisitorsReport = (() => {
+    let _chart = null;
+
+    // Formata número grande de forma compacta: 1200 → "1,2k"
+    function fmtCount(n) {
+      if (n === null || n === undefined) return '—';
+      if (n >= 1000) return (n / 1000).toFixed(1).replace('.', ',') + 'k';
+      return String(n);
+    }
+
+    // Calcula a data de hoje em America/Sao_Paulo no formato YYYY-MM-DD
+    function todaySP() {
+      return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    }
+
+    // Soma todos os valores de uma chave no array de stats
+    function sumField(rows, field) {
+      return rows.reduce((acc, r) => acc + (Number(r[field]) || 0), 0);
+    }
+
+    // Filtra rows apenas do dia de hoje (SP)
+    function rowsToday(rows) {
+      const today = todaySP();
+      return rows.filter(r => r.visit_date === today);
+    }
+
+    // Calcula média diária de unique_visits no período
+    function avgDaily(rows) {
+      if (!rows.length) return 0;
+      const days = new Set(rows.map(r => r.visit_date)).size;
+      return days > 0 ? Math.round(sumField(rows, 'unique_visits') / days) : 0;
+    }
+
+    function renderKpis(rows) {
+      const totalUV  = sumField(rows, 'unique_visits');
+      const totalPV  = sumField(rows, 'pageviews');
+      const todayUV  = sumField(rowsToday(rows), 'unique_visits');
+      const avg      = avgDaily(rows);
+
+      const el = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = fmtCount(val);
+      };
+      el('vis-kpi-unique',   totalUV);
+      el('vis-kpi-pageview', totalPV);
+      el('vis-kpi-today',    todayUV);
+      el('vis-kpi-avg',      avg);
+    }
+
+    function renderChart(rows) {
+      const ctx = document.getElementById('visitorsChart');
+      if (!ctx) return;
+
+      if (_chart) { _chart.destroy(); _chart = null; }
+
+      if (!rows.length) {
+        ctx.closest('.chart-wrap')?.classList.add('hidden');
+        const empty = document.getElementById('vis-chart-empty');
+        if (empty) empty.classList.remove('hidden');
+        return;
+      }
+
+      ctx.closest('.chart-wrap')?.classList.remove('hidden');
+      const empty = document.getElementById('vis-chart-empty');
+      if (empty) empty.classList.add('hidden');
+
+      const labels = rows.map(r => {
+        // Formata YYYY-MM-DD → DD/MM para exibição
+        const [y, m, d] = r.visit_date.split('-');
+        return `${d}/${m}`;
+      });
+      const uvData = rows.map(r => Number(r.unique_visits) || 0);
+      const pvData = rows.map(r => Number(r.pageviews)     || 0);
+
+      _chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label:           'Visitantes Únicos',
+              data:            uvData,
+              borderColor:     '#6366f1',
+              backgroundColor: 'rgba(99,102,241,0.08)',
+              borderWidth:     2.5,
+              pointRadius:     3,
+              pointHoverRadius:5,
+              tension:         0.4,
+              fill:            true,
+            },
+            {
+              label:           'Visualizações',
+              data:            pvData,
+              borderColor:     '#10b981',
+              backgroundColor: 'rgba(16,185,129,0.06)',
+              borderWidth:     2,
+              pointRadius:     2,
+              pointHoverRadius:4,
+              tension:         0.4,
+              fill:            false,
+              borderDash:      [4, 3],
+            },
+          ],
+        },
+        options: {
+          responsive:          true,
+          maintainAspectRatio: false,
+          interaction:         { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              display:  true,
+              position: 'top',
+              labels:   { boxWidth: 12, font: { size: 11 } },
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.y}`,
+              },
+            },
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                precision: 0,
+                font: { size: 11 },
+                callback: (v) => v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v,
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function renderEmpty() {
+      const el = (id, val) => { const e = document.getElementById(id); if (e) e.textContent = val; };
+      el('vis-kpi-unique',   '0');
+      el('vis-kpi-pageview', '0');
+      el('vis-kpi-today',    '0');
+      el('vis-kpi-avg',      '0');
+      if (_chart) { _chart.destroy(); _chart = null; }
+      const ctx = document.getElementById('visitorsChart');
+      if (ctx) ctx.closest('.chart-wrap')?.classList.add('hidden');
+      const empty = document.getElementById('vis-chart-empty');
+      if (empty) empty.classList.remove('hidden');
+    }
+
+    async function load(storeId, startDate, endDate) {
+      if (!storeId || !startDate || !endDate) { renderEmpty(); return; }
+      try {
+        const rows = await EncartAPI.AnalyticsAPI.getStats(storeId, startDate, endDate);
+        if (!Array.isArray(rows) || !rows.length) { renderEmpty(); return; }
+        renderKpis(rows);
+        renderChart(rows);
+      } catch (e) {
+        console.error('[VisitorsReport]', e);
+        renderEmpty();
+      }
+    }
+
+    return { load };
+  })();
+
   // ─── Core Logic ──────────────────────────────────────────────────────────
 
   async function loadData(startDate, endDate) {
@@ -293,9 +459,25 @@ const ReportsModule = (() => {
     window.print();
   }
 
+  // ─── Carregamento de visitantes (chamado pela aba Visitantes) ───────────────
+
+  async function loadVisitors(startDate, endDate) {
+    if (!_storeId) _storeId = AuthService.getActiveStoreId();
+    document.getElementById('loading-overlay')?.classList.remove('hidden');
+    try {
+      await VisitorsReport.load(_storeId, startDate, endDate);
+    } catch (e) {
+      console.error('[ReportsModule.loadVisitors]', e);
+    } finally {
+      document.getElementById('loading-overlay')?.classList.add('hidden');
+    }
+  }
+
   return { 
     loadData, 
-    OverviewReport, 
+    loadVisitors,
+    OverviewReport,
+    VisitorsReport,
     ProductsReport, 
     CustomersReport, 
     MarketingReport,

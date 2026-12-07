@@ -56,6 +56,13 @@ window.StoreContext = (() => {
 
     activeStore = storeData;
 
+    // Rastreia a visita de forma assíncrona e silenciosa.
+    // Executado aqui pois activeStore.id já está disponível e
+    // a identidade da loja foi confirmada. Não bloqueia o boot.
+    if (window.VisitorTracker) {
+      window.VisitorTracker.track(activeStore.id);
+    }
+
     // 2. Verifica se o usuário logado é o dono desta loja
     const user = await AuthService.getUser();
     isOwner = user && user.id === activeStore.user_id;

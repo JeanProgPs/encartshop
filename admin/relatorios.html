@@ -68,10 +68,11 @@
       
       <!-- Abas (Arquitetura) -->
       <div class="flex items-center gap-2 border-b border-borderColor overflow-x-auto no-scrollbar no-print fade-in-up">
-        <button class="nav-tab active">Visão Geral</button>
+        <button class="nav-tab active" id="tab-btn-overview" onclick="switchTab('overview')">Visão Geral</button>
         <button class="nav-tab disabled" title="Em breve">Produtos <span class="ml-1 text-[10px] bg-bgPrimary px-1.5 py-0.5 rounded-full border border-borderColor">Breve</span></button>
         <button class="nav-tab disabled" title="Em breve">Clientes <span class="ml-1 text-[10px] bg-bgPrimary px-1.5 py-0.5 rounded-full border border-borderColor">Breve</span></button>
         <button class="nav-tab disabled" title="Em breve">Marketing <span class="ml-1 text-[10px] bg-bgPrimary px-1.5 py-0.5 rounded-full border border-borderColor">Breve</span></button>
+        <button class="nav-tab" id="tab-btn-visitors" onclick="switchTab('visitors')">Visitantes</button>
       </div>
 
       <!-- Filtro de Datas no Supabase -->
@@ -229,6 +230,88 @@
 
     </div>
   </main>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAINEL: Visitantes (oculto por padrão, ativado pela aba)    -->
+<!-- ============================================================ -->
+<div id="panel-visitors" class="hidden flex-1 p-4 md:p-8 flex flex-col gap-6 max-w-[1400px] w-full mx-auto">
+
+  <!-- Filtro de período — reutiliza os mesmos botões do painel principal -->
+  <div class="flex flex-col sm:flex-row items-center gap-4 bg-cardBg border border-borderColor p-4 rounded-xl fade-in-up">
+    <div class="flex items-center gap-2 w-full sm:w-auto overflow-x-auto no-scrollbar">
+      <button onclick="setVisitorFilter(0)"  class="vis-filter-btn px-4 py-2 bg-bgPrimary border border-borderColor rounded-lg text-sm font-medium hover:bg-borderColor transition-colors whitespace-nowrap">Hoje</button>
+      <button onclick="setVisitorFilter(7)"  class="vis-filter-btn px-4 py-2 bg-bgPrimary border border-borderColor rounded-lg text-sm font-medium hover:bg-borderColor transition-colors whitespace-nowrap active-filter">7 Dias</button>
+      <button onclick="setVisitorFilter(30)" class="vis-filter-btn px-4 py-2 bg-bgPrimary border border-borderColor rounded-lg text-sm font-medium hover:bg-borderColor transition-colors whitespace-nowrap">30 Dias</button>
+    </div>
+    <div class="h-8 w-px bg-borderColor hidden sm:block"></div>
+    <div class="flex items-center gap-2 w-full sm:w-auto">
+      <input type="date" id="vis-date-start" class="bg-bgPrimary border border-borderColor rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent w-full sm:w-auto">
+      <span class="text-textSecondary text-sm">até</span>
+      <input type="date" id="vis-date-end"   class="bg-bgPrimary border border-borderColor rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-accent w-full sm:w-auto">
+      <button onclick="applyVisitorDate()" class="px-4 py-2 bg-textPrimary text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity whitespace-nowrap">Aplicar</button>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 fade-in-up">
+
+    <div class="bg-cardBg border border-borderColor rounded-xl p-5 hover-scale">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-sm font-medium text-textSecondary">Visitantes Únicos</span>
+        <i data-lucide="users" class="w-4 h-4 text-accent"></i>
+      </div>
+      <h4 id="vis-kpi-unique" class="text-2xl font-bold text-textPrimary tracking-tight">—</h4>
+      <p class="text-xs text-textSecondary mt-1">no período selecionado</p>
+    </div>
+
+    <div class="bg-cardBg border border-borderColor rounded-xl p-5 hover-scale">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-sm font-medium text-textSecondary">Visualizações</span>
+        <i data-lucide="eye" class="w-4 h-4 text-info"></i>
+      </div>
+      <h4 id="vis-kpi-pageview" class="text-2xl font-bold text-textPrimary tracking-tight">—</h4>
+      <p class="text-xs text-textSecondary mt-1">páginas carregadas</p>
+    </div>
+
+    <div class="bg-cardBg border border-borderColor rounded-xl p-5 hover-scale">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-sm font-medium text-textSecondary">Hoje</span>
+        <i data-lucide="calendar-check" class="w-4 h-4 text-success"></i>
+      </div>
+      <h4 id="vis-kpi-today" class="text-2xl font-bold text-textPrimary tracking-tight">—</h4>
+      <p class="text-xs text-textSecondary mt-1">visitantes únicos hoje</p>
+    </div>
+
+    <div class="bg-cardBg border border-borderColor rounded-xl p-5 hover-scale">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-sm font-medium text-textSecondary">Média Diária</span>
+        <i data-lucide="trending-up" class="w-4 h-4 text-warning"></i>
+      </div>
+      <h4 id="vis-kpi-avg" class="text-2xl font-bold text-textPrimary tracking-tight">—</h4>
+      <p class="text-xs text-textSecondary mt-1">visitantes únicos/dia</p>
+    </div>
+
+  </div>
+
+  <!-- Gráfico de Evolução -->
+  <div class="bg-cardBg border border-borderColor rounded-xl p-5 fade-in-up">
+    <h3 class="text-sm font-semibold text-textPrimary mb-4">Evolução de Visitas</h3>
+    <div class="chart-wrap relative h-[260px] w-full">
+      <canvas id="visitorsChart"></canvas>
+    </div>
+    <div id="vis-chart-empty" class="hidden flex flex-col items-center justify-center py-12 gap-3">
+      <i data-lucide="bar-chart-2" class="w-10 h-10 text-textSecondary opacity-30"></i>
+      <p class="text-sm text-textSecondary">Nenhuma visita registrada no período.</p>
+      <p class="text-xs text-textSecondary opacity-70">As visitas aparecerão aqui após a integração com a vitrine.</p>
+    </div>
+  </div>
+
+  <!-- Nota de privacidade -->
+  <p class="text-xs text-textSecondary text-center opacity-60">
+    Dados coletados com identificadores anônimos. Sem armazenamento de dados pessoais (LGPD).
+  </p>
+
 </div>
 
 <!-- Loading Overlay -->

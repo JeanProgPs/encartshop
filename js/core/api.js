@@ -577,4 +577,29 @@ const WhatsappCampaignAPI = {
   }
 };
 
-window.EncartAPI = { StoreAPI, ProductAPI, OrderAPI, AsaasAPI, DeliveryAPI, CampaignAPI, CustomerAPI, OrderPaymentAPI, WhatsappCampaignAPI };
+const AnalyticsAPI = {
+  /**
+   * Busca visitantes únicos e visualizações por dia para a loja autenticada.
+   * Chama a RPC get_store_visit_stats, que valida internamente que
+   * p_store_id pertence ao auth.uid() da sessão.
+   *
+   * @param {string} storeId
+   * @param {string} startDate — YYYY-MM-DD (data local em SP)
+   * @param {string} endDate   — YYYY-MM-DD (data local em SP)
+   * @returns {Promise<Array<{visit_date: string, pageviews: number, unique_visits: number}>>}
+   */
+  async getStats(storeId, startDate, endDate) {
+    if (!storeId || !startDate || !endDate) return [];
+    try {
+      const { data, error } = await window.sb.rpc('get_store_visit_stats', {
+        p_store_id: storeId,
+        p_start:    startDate,
+        p_end:      endDate,
+      });
+      if (error) { console.error('AnalyticsAPI.getStats:', error); return []; }
+      return data || [];
+    } catch (e) { console.error('AnalyticsAPI.getStats:', e); return []; }
+  },
+};
+
+window.EncartAPI = { StoreAPI, ProductAPI, OrderAPI, AsaasAPI, DeliveryAPI, CampaignAPI, CustomerAPI, OrderPaymentAPI, WhatsappCampaignAPI, AnalyticsAPI };

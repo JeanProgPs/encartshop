@@ -218,8 +218,8 @@
 
     const subStatus = SubscriptionModule.getStatus(store.expires_at);
 
-    // 1. Se estiver ativa e ainda tiver bastante tempo (> 5 dias), vai para o dashboard
-    if (store.status === 'active' && !subStatus.expired && subStatus.daysLeft > 5) {
+    // 1. Se estiver ativa e ainda fora da janela de renovação antecipada (> 7 dias), vai para o dashboard
+    if (store.status === 'active' && !subStatus.expired && subStatus.calendarDaysLeft > 7) {
       window.location.replace('dashboard.html');
       return;
     }
